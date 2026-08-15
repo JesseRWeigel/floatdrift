@@ -241,10 +241,25 @@ def self_checks(profile: Profile) -> dict:
             fsum_disagreements += not agreed
             fraction_disagreements += exact.exact_sum(values) != exact.slow_exact_sum(values)
             checked += 1
+
+    # Every dataset in the sweep has a positive total, so nothing above would notice a relative
+    # error computed against a signed reference rather than a magnitude. This runs the one case
+    # that would: an input whose exact total is negative. A relative error is a distance and can
+    # never be below zero, and the count of times it was is a number in the fingerprint rather
+    # than an assertion buried in a test.
+    negative_total = datasets.cancelling_wide(profile.sizes[0], 0, -1e-6)
+    negative_reference = exact.exact_sum(negative_total)
+    negative_errors = sum(
+        1 for function in summation.ALGORITHMS.values()
+        if exact.relative_error(function(negative_total), negative_reference) < 0.0)
+
     return {
         "instances_checked": checked,
         "fsum_disagreements": fsum_disagreements,
         "fraction_path_disagreements": fraction_disagreements,
+        "negative_total_is_negative": float(negative_reference) < 0.0,
+        "negative_total_algorithms": len(summation.ALGORITHMS),
+        "negative_relative_errors": negative_errors,
         "platform": bits.assert_ieee754_double(),
         "folding": {key: value for key, value in bits.folding_is_faithful().items()},
         "machine_epsilon": float.fromhex("0x1p-52"),

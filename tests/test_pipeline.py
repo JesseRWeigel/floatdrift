@@ -31,6 +31,16 @@ class TestSelfChecks(PipelineCase):
         self.assertEqual(checks["fsum_disagreements"], 0)
         self.assertEqual(checks["fraction_path_disagreements"], 0)
 
+    def test_a_negative_total_does_not_produce_a_negative_error(self):
+        # Nothing in the sweep has a negative total, so this is the one instance that exercises
+        # the magnitude in the relative error. An error is a distance and cannot be below zero.
+        checks = self.payload["self_checks"]
+        self.assertTrue(checks["negative_total_is_negative"],
+                        "the instance meant to have a negative total does not, so this check "
+                        "passes without testing anything")
+        self.assertEqual(checks["negative_relative_errors"], 0)
+        self.assertEqual(checks["negative_total_algorithms"], len(summation.ALGORITHMS))
+
     def test_the_platform_is_binary64(self):
         platform = self.payload["self_checks"]["platform"]
         self.assertEqual((platform["mant_dig"], platform["radix"], platform["rounds"]),

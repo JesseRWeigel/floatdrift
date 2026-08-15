@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import unittest
 from fractions import Fraction
+from unittest import mock
 
 from floatdrift import datasets, exact, summation
 
@@ -52,6 +53,23 @@ class TestFsumAgreement(unittest.TestCase):
                 agreed, got, rounded = exact.check_fsum_agrees(values)
                 with self.subTest(dataset=name, n=n):
                     self.assertTrue(agreed, f"fsum {got!r} against exact {rounded!r}")
+
+    def test_a_result_one_step_off_is_rejected(self):
+        # The check cannot be exercised by real data, because math.fsum is never wrong. So fsum
+        # is replaced by a value one representable step from the exact answer, which is the
+        # smallest possible error and the one a tolerance would wave through. Without this, a
+        # check written as `abs(got - rounded) < 1e-9` passes forever and the cross check that
+        # guards the entire exact reference is decorative.
+        values = datasets.cancelling_wide(256, 0)
+        correct = exact.to_nearest_double(exact.exact_sum(values))
+        off_by_one = math.nextafter(correct, math.inf)
+        self.assertNotEqual(off_by_one, correct)
+        with mock.patch.object(exact.math, "fsum", return_value=off_by_one):
+            agreed, got, rounded = exact.check_fsum_agrees(values)
+        self.assertEqual(got, off_by_one)
+        self.assertEqual(rounded, correct)
+        self.assertFalse(agreed, "a result one representable step from the exact answer was "
+                                 "accepted, so this is a tolerance and not a comparison")
 
     def test_the_check_is_bit_exact_and_not_approximate(self):
         # A tolerance here would let the exact path be one ulp wrong forever without complaint.

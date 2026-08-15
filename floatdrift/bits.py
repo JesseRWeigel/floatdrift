@@ -121,7 +121,10 @@ def significant_decimal_digits(approx: float, reference: Fraction) -> float:
     if difference == 0:
         return 17.0
     ratio = difference / abs(reference)
-    return min(17.0, -_log10_fraction(ratio))
+    # The trailing `+ 0.0` turns -0.0 into 0.0. A result that is wrong by exactly the size of the
+    # thing it is approximating, which is what a catastrophic cancellation returning 0.0 does,
+    # scores -log10(1) = -0.0, and "-0.00 correct digits" in a table reads as a bug.
+    return min(17.0, -_log10_fraction(ratio)) + 0.0
 
 
 def _log10_fraction(value: Fraction) -> float:
